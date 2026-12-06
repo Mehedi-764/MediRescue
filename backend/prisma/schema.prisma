@@ -1,0 +1,207 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  OWNER
+  MANAGER
+  PHARMACIST
+  STAFF
+}
+
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+
+
+// USER
+model User {
+  id        String        @id @default(uuid())
+  fullName  String
+  email     String        @unique
+  password  String
+  phone     String?
+  status    AccountStatus @default(ACTIVE)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  memberships PharmacyMember[]
+}
+
+// PHARMACY
+model Pharmacy {
+  id                 String             @id @default(uuid())
+  name               String
+  licenseNumber      String             @unique
+  address            String
+  phone              String
+  email              String?
+  verificationStatus VerificationStatus @default(PENDING)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  
+  outgoingTransfers StockTransfer[] @relation("OutgoingTransfers")
+  incomingTransfers StockTransfer[] @relation("IncomingTransfers")
+  transactions SalesPurchase[]
+  members     PharmacyMember[]
+  inventories Inventory[]
+}
+
+// PHARMACY MEMBERS
+model PharmacyMember {
+  id         String   @id @default(uuid())
+  userId     String
+  pharmacyId String
+  role       UserRole @default(STAFF)
+  joinedAt   DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pharmacy Pharmacy @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, pharmacyId])
+  @@index([pharmacyId])
+  @@index([userId])
+}
+
+// MEDICINE MASTER
+model Medicine {
+  id           String   @id @default(uuid())
+  name         String
+  genericName  String
+  brandName    String?
+  strength     String
+  dosageForm   String
+  category     String
+  manufacturer String
+  description  String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  stockTransfers StockTransfer[]
+  transactions SalesPurchase[]
+  inventories Inventory[]
+
+  @@index([name])
+  @@index([genericName])
+  @@index([category])
+}
+
+// PHARMACY INVENTORY
+model Inventory {
+  id           String   @id @default(uuid())
+  pharmacyId   String
+  medicineId   String
+  reorderLevel Int      @default(10)
+  isShared     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  pharmacy Pharmacy        @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  medicine Medicine        @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  batches  MedicineBatch[]
+
+  @@unique([pharmacyId, medicineId])
+  @@index([pharmacyId])
+  @@index([medicineId])
+}
+
+// MEDICINE BATCHES
+model MedicineBatch {
+  id            String   @id @default(uuid())
+  inventoryId   String
+  batchNumber   String
+  expiryDate    DateTime
+  quantity      Int      @default(0)
+  purchasePrice Decimal  @db.Decimal(10, 2)
+  sellingPrice  Decimal  @db.Decimal(10, 2)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  stockTransfers StockTransfer[]
+  transactions SalesPurchase[]
+  inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+
+  @@unique([inventoryId, batchNumber])
+  @@index([expiryDate])
+  @@index([inventoryId])
+}
+
+enum TransactionType {
+  SALE
+  PURCHASE
+}
+
+model SalesPurchase {
+  id              String          @id @default(cuid())
+  pharmacyId      String
+  medicineId      String
+  batchId         String?
+  type            TransactionType
+  quantity        Int
+  unitPrice       Decimal         @db.Decimal(10, 2)
+  totalAmount     Decimal         @db.Decimal(10, 2)
+  referenceNumber String?
+  notes           String?
+  createdAt       DateTime        @default(now())
+
+  pharmacy        Pharmacy        @relation(fields: [pharmacyId], references: [id])
+  medicine        Medicine        @relation(fields: [medicineId], references: [id])
+  batch           MedicineBatch?  @relation(fields: [batchId], references: [id])
+
+  @@index([pharmacyId, createdAt])
+  @@index([medicineId])
+  @@index([type])
+}
+
+
+enum TransferStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  DISPATCHED
+  RECEIVED
+  CANCELLED
+}
+
+
+model StockTransfer {
+  id                  String         @id @default(cuid())
+  sourcePharmacyId    String
+  destinationPharmacyId String
+  medicineId          String
+  sourceBatchId       String
+  quantity            Int
+  status              TransferStatus @default(PENDING)
+  notes               String?
+  requestedAt         DateTime       @default(now())
+  approvedAt          DateTime?
+  dispatchedAt        DateTime?
+  receivedAt          DateTime?
+  updatedAt           DateTime       @updatedAt
+
+  sourcePharmacy      Pharmacy       @relation("OutgoingTransfers", fields: [sourcePharmacyId], references: [id])
+  destinationPharmacy Pharmacy       @relation("IncomingTransfers", fields: [destinationPharmacyId], references: [id])
+  medicine            Medicine       @relation(fields: [medicineId], references: [id])
+  sourceBatch         MedicineBatch  @relation(fields: [sourceBatchId], references: [id])
+
+  @@index([sourcePharmacyId, status])
+  @@index([destinationPharmacyId, status])
+  @@index([requestedAt])
+}
