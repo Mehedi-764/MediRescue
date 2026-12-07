@@ -2,11 +2,7 @@ import { Router } from "express";
 import {registerPharmacy, getMyPharmacies,} from "../controllers/pharmacy.controller";
 import { authenticate } from "../middleware/auth.middleware";
 import { requirePharmacyRole } from "../middleware/role.middleware";
-import {
-  registerPharmacy,
-  getMyPharmacies,
-  getAllPharmacies,
-} from "../controllers/pharmacy.controller";
+import {registerPharmacy,getMyPharmacies,getAllPharmacies} from "../controllers/pharmacy.controller";
 
 const router = Router();
 
