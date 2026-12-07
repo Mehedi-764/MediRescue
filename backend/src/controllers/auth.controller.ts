@@ -18,6 +18,17 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
+const updateProfileSchema = z.object({
+  fullName: z.string().min(2),
+  email: z.string().email(),
+  phone: z.string().optional().nullable(),
+});
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(8),
+});
+
 const JWT_SECRET = process.env.JWT_SECRET;
 
 if (!JWT_SECRET) {
@@ -58,18 +69,22 @@ export const register = async (req: Request, res: Response) => {
         email,
         password: hashedPassword,
         phone,
+        // globalRole is USER by default.
+        // Never accept SUPER_ADMIN from public registration.
+      },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        phone: true,
+        globalRole: true,
       },
     });
 
     return res.status(201).json({
       success: true,
       message: "Account created successfully",
-      data: {
-        id: user.id,
-        fullName: user.fullName,
-        email: user.email,
-        phone: user.phone,
-      },
+      data: user,
     });
   } catch (error) {
     console.error("Registration error:", error);
@@ -140,6 +155,7 @@ export const login = async (req: Request, res: Response) => {
         fullName: user.fullName,
         email: user.email,
         phone: user.phone,
+        globalRole: user.globalRole,
       },
     });
   } catch (error) {
@@ -152,19 +168,11 @@ export const login = async (req: Request, res: Response) => {
   }
 };
 
-
-const updateProfileSchema = z.object({
-  fullName: z.string().min(2),
-  email: z.string().email(),
-  phone: z.string().optional().nullable(),
-});
-
-const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1),
-  newPassword: z.string().min(8),
-});
-
-export const getMyProfile = async (req: AuthRequest, res: Response) => {
+// GET MY PROFILE
+export const getMyProfile = async (
+  req: AuthRequest,
+  res: Response
+) => {
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.user!.userId },
@@ -173,6 +181,7 @@ export const getMyProfile = async (req: AuthRequest, res: Response) => {
         fullName: true,
         email: true,
         phone: true,
+        globalRole: true,
         status: true,
         createdAt: true,
       },
@@ -185,9 +194,13 @@ export const getMyProfile = async (req: AuthRequest, res: Response) => {
       });
     }
 
-    return res.json({ success: true, data: user });
+    return res.json({
+      success: true,
+      data: user,
+    });
   } catch (error) {
     console.error("Get profile error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to load profile",
@@ -195,7 +208,11 @@ export const getMyProfile = async (req: AuthRequest, res: Response) => {
   }
 };
 
-export const updateMyProfile = async (req: AuthRequest, res: Response) => {
+// UPDATE MY PROFILE
+export const updateMyProfile = async (
+  req: AuthRequest,
+  res: Response
+) => {
   try {
     const result = updateProfileSchema.safeParse(req.body);
 
@@ -236,6 +253,7 @@ export const updateMyProfile = async (req: AuthRequest, res: Response) => {
         fullName: true,
         email: true,
         phone: true,
+        globalRole: true,
       },
     });
 
@@ -246,6 +264,7 @@ export const updateMyProfile = async (req: AuthRequest, res: Response) => {
     });
   } catch (error) {
     console.error("Update profile error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to update profile",
@@ -253,7 +272,11 @@ export const updateMyProfile = async (req: AuthRequest, res: Response) => {
   }
 };
 
-export const changeMyPassword = async (req: AuthRequest, res: Response) => {
+// CHANGE MY PASSWORD
+export const changeMyPassword = async (
+  req: AuthRequest,
+  res: Response
+) => {
   try {
     const result = changePasswordSchema.safeParse(req.body);
 
@@ -284,7 +307,10 @@ export const changeMyPassword = async (req: AuthRequest, res: Response) => {
       });
     }
 
-    const valid = await bcrypt.compare(currentPassword, user.password);
+    const valid = await bcrypt.compare(
+      currentPassword,
+      user.password
+    );
 
     if (!valid) {
       return res.status(400).json({
@@ -297,7 +323,9 @@ export const changeMyPassword = async (req: AuthRequest, res: Response) => {
 
     await prisma.user.update({
       where: { id: user.id },
-      data: { password: hashedPassword },
+      data: {
+        password: hashedPassword,
+      },
     });
 
     return res.json({
@@ -306,6 +334,7 @@ export const changeMyPassword = async (req: AuthRequest, res: Response) => {
     });
   } catch (error) {
     console.error("Change password error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to change password",
