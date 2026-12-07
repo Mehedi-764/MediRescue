@@ -12,6 +12,7 @@ const pharmacySchema = z.object({
   email: z.string().email().optional().or(z.literal("")),
 });
 
+// REGISTER PHARMACY
 export const registerPharmacy = async (
   req: AuthRequest,
   res: Response
@@ -44,6 +45,7 @@ export const registerPharmacy = async (
           address,
           phone,
           email: email || null,
+
           members: {
             create: {
               userId: req.user!.userId,
@@ -65,7 +67,8 @@ export const registerPharmacy = async (
 
     return res.status(201).json({
       success: true,
-      message: "Pharmacy registered successfully. Verification is pending.",
+      message:
+        "Pharmacy registered successfully. Verification is pending.",
       data: pharmacy,
     });
   } catch (error: any) {
@@ -85,7 +88,7 @@ export const registerPharmacy = async (
   }
 };
 
-
+// GET MY PHARMACIES
 export const getMyPharmacies = async (
   req: AuthRequest,
   res: Response
@@ -122,14 +125,16 @@ export const getMyPharmacies = async (
       },
     });
 
+    const data = memberships.map((membership) => ({
+      ...membership.pharmacy,
+      role: membership.role,
+      membershipId: membership.id,
+    }));
+
     return res.status(200).json({
       success: true,
-      count: memberships.length,
-      data: memberships.map((membership) => ({
-        ...membership.pharmacy,
-        role: membership.role,
-        membershipId: membership.id,
-      })),
+      count: data.length,
+      data,
     });
   } catch (error) {
     console.error("Fetch pharmacies error:", error);
@@ -141,6 +146,7 @@ export const getMyPharmacies = async (
   }
 };
 
+// GET ALL PHARMACIES - SUPER ADMIN ONLY
 export const getAllPharmacies = async (
   req: AuthRequest,
   res: Response
@@ -155,21 +161,29 @@ export const getAllPharmacies = async (
       });
     }
 
-    // Only SUPER_ADMIN members can view the complete pharmacy network.
-    const adminMembership = await prisma.pharmacyMember.findFirst({
+    // Verify global SUPER_ADMIN permission.
+    const adminUser = await prisma.user.findUnique({
       where: {
-        userId,
-        role: "SUPER_ADMIN",
+        id: userId,
+      },
+      select: {
+        globalRole: true,
+        status: true,
       },
     });
 
-    if (!adminMembership) {
+    if (
+      !adminUser ||
+      adminUser.globalRole !== "SUPER_ADMIN" ||
+      adminUser.status !== "ACTIVE"
+    ) {
       return res.status(403).json({
         success: false,
         message: "Super admin access required",
       });
     }
 
+    // Fetch the complete pharmacy network.
     const pharmacies = await prisma.pharmacy.findMany({
       include: {
         members: {
