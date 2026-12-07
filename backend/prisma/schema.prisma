@@ -7,8 +7,12 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum UserRole {
+enum GlobalRole {
   SUPER_ADMIN
+  USER
+}
+
+enum PharmacyRole {
   OWNER
   MANAGER
   PHARMACIST
@@ -36,10 +40,10 @@ model User {
   email     String        @unique
   password  String
   phone     String?
+  globalRole GlobalRole @default(USER)
   status    AccountStatus @default(ACTIVE)
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
-
   memberships PharmacyMember[]
 }
 
@@ -68,7 +72,7 @@ model PharmacyMember {
   id         String   @id @default(uuid())
   userId     String
   pharmacyId String
-  role       UserRole @default(STAFF)
+  role PharmacyRole @default(STAFF)
   joinedAt   DateTime @default(now())
 
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
