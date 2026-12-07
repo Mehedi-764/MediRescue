@@ -140,3 +140,90 @@ export const getMyPharmacies = async (
     });
   }
 };
+
+export const getAllPharmacies = async (
+  req: AuthRequest,
+  res: Response
+) => {
+  try {
+    const userId = req.user?.userId;
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required",
+      });
+    }
+
+    // Only SUPER_ADMIN members can view the complete pharmacy network.
+    const adminMembership = await prisma.pharmacyMember.findFirst({
+      where: {
+        userId,
+        role: "SUPER_ADMIN",
+      },
+    });
+
+    if (!adminMembership) {
+      return res.status(403).json({
+        success: false,
+        message: "Super admin access required",
+      });
+    }
+
+    const pharmacies = await prisma.pharmacy.findMany({
+      include: {
+        members: {
+          where: {
+            role: "OWNER",
+          },
+          include: {
+            user: {
+              select: {
+                fullName: true,
+                email: true,
+              },
+            },
+          },
+        },
+        _count: {
+          select: {
+            members: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+
+    const data = pharmacies.map((pharmacy) => {
+      const owner = pharmacy.members[0]?.user;
+
+      return {
+        id: pharmacy.id,
+        name: pharmacy.name,
+        owner: owner?.fullName || "Not assigned",
+        email: pharmacy.email || owner?.email || "",
+        phone: pharmacy.phone,
+        address: pharmacy.address,
+        members: pharmacy._count.members,
+        status: pharmacy.verificationStatus,
+        joined: pharmacy.createdAt,
+        licenseNumber: pharmacy.licenseNumber,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      count: data.length,
+      data,
+    });
+  } catch (error) {
+    console.error("Fetch all pharmacies error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+};
