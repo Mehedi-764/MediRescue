@@ -1,14 +1,24 @@
+
 import { Router } from "express";
-import {registerPharmacy, getMyPharmacies,} from "../controllers/pharmacy.controller";
+
+import {
+  registerPharmacy,
+  getMyPharmacies,
+  getAllPharmacies,
+} from "../controllers/pharmacy.controller";
+
 import { authenticate } from "../middleware/auth.middleware";
 import { requirePharmacyRole } from "../middleware/role.middleware";
-import {registerPharmacy,getMyPharmacies,getAllPharmacies} from "../controllers/pharmacy.controller";
 
 const router = Router();
 
-// Register a pharmacy
+// Get all pharmacies — SUPER_ADMIN only
 router.get("/", authenticate, getAllPharmacies);
+
+// Get pharmacies belonging to the logged-in user
 router.get("/my-pharmacies", authenticate, getMyPharmacies);
+
+// Register a new pharmacy
 router.post("/register", authenticate, registerPharmacy);
 
 // Test pharmacy owner access
