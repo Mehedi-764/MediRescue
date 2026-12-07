@@ -1,9 +1,14 @@
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  Mail,
+  ShieldCheck,
+} from "lucide-react";
 import api from "../../services/api";
-
 
 function LoginPage() {
   const navigate = useNavigate();
@@ -30,11 +35,16 @@ function LoginPage() {
       localStorage.setItem("medirescue_token", token);
       localStorage.setItem("medirescue_user", JSON.stringify(data));
 
-      navigate("/select-pharmacy", { replace: true });
+      // Redirect based on global role
+      if (data.globalRole === "SUPER_ADMIN") {
+        navigate("/admin", { replace: true });
+      } else {
+        navigate("/select-pharmacy", { replace: true });
+      }
     } catch (err: any) {
       setError(
         err.response?.data?.message ||
-        "Unable to connect to the server. Please try again."
+          "Unable to connect to the server. Please try again."
       );
     } finally {
       setLoading(false);
@@ -64,8 +74,9 @@ function LoginPage() {
             <h2 className="text-2xl font-semibold text-white">
               Welcome back
             </h2>
+
             <p className="text-slate-400 text-sm mt-2">
-              Sign in to access your pharmacy dashboard.
+              Sign in to access your MediRescue dashboard.
             </p>
           </div>
 
@@ -118,7 +129,11 @@ function LoginPage() {
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
                 >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  {showPassword ? (
+                    <EyeOff size={18} />
+                  ) : (
+                    <Eye size={18} />
+                  )}
                 </button>
               </div>
             </div>
@@ -141,10 +156,11 @@ function LoginPage() {
 
           <div className="mt-6 text-center text-sm text-slate-400">
             Don't have an account?{" "}
-            <Link to="/register"
-                className="font-semibold text-emerald-400 hover:text-emerald-300"
-              >
-                Create Account
+            <Link
+              to="/register"
+              className="font-semibold text-emerald-400 hover:text-emerald-300"
+            >
+              Create Account
             </Link>
           </div>
 
